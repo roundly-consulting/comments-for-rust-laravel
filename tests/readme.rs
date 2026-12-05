@@ -1,62 +1,38 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
+mod common;
 
+use comments_for_rust_laravel::{GivesComments, HasComments, comments, for_subject, on};
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let (post, user, author) = (common::post().await?, common::actor().await?, common::actor().await?);
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let comment = on(ModelRef::of(&post))
+        .by(ModelRef::of(&user))
+        .body("Nice write-up!")
+        .post()
+        .await?;
+
+    on(ModelRef::of(&post))
+        .by(ModelRef::of(&author))
+        .reply(&comment)
+        .body("Thanks!")
+        .post()
+        .await?; // a threaded reply
+
+    let thread = post.threaded_comments().get().await?; // the public thread: approved comments + replies
+    let approved = for_subject(&ModelRef::of(&post)).pending().approve_all().await?; // moderate everything held for review
+    comments().await?.lock(&ModelRef::of(&post)).await?; // no new comments on this post
+
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread[0].comment.comment, "Nice write-up!");
+    assert_eq!(thread[0].replies()[0].comment.comment, "Thanks!");
+    assert_eq!(approved, 0);
+    assert!(post.comments_locked().await?);
+    assert_eq!(user.written_comments().count().await?, 1);
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

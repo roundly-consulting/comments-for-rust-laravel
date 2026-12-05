@@ -1,39 +1,83 @@
-//! Package Template for Laravel Rust.
+//! # Comments for Rust Laravel
 //!
-//! The public API comes in three layers that run the same code:
+//! Threaded, moderated comments on any model: replies to a configurable depth, a moderation
+//! status and public visibility, a blocklist, subject and thread locks, `@mentions` with groups
+//! and notify-once, edit history, soft-delete placeholders, metadata with JSON-path filters,
+//! transfers between subjects, likes, reports with auto-hide, and attachments with inline
+//! `[media:UUID]` rendering. The Rust twin of `comments-for-laravel`: same tables, same rules,
+//! same JSON.
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`comments()`]: the [`CommentsApi`] as registered in the container (the facade);
+//! - [`on()`], [`query()`], [`for_subject()`], [`by_author()`]: the fluent writer and the queries;
+//! - [`CommentsManager`]: the contract's implementation, for dependency injection;
+//! - [`CommentsFake`]: a recording double for host tests;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Host models implement the traits:
 //!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
+//! ```no_run
+//! # use laravel::model::model;
+//! use comments_for_rust_laravel::{GivesComments, HasComments};
+//!
+//! #[model]
+//! pub struct Post {
+//!     pub id: i64,
+//! }
+//!
+//! #[model]
+//! pub struct User {
+//!     pub id: i64,
+//! }
+//!
+//! impl HasComments for Post {}
+//! impl GivesComments for User {}
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+mod builder;
 mod config;
 mod contract;
+mod contracts;
+pub mod data;
+mod enums;
+mod error;
+pub mod events;
 mod fake;
+mod helper;
+mod integrations;
+mod listeners;
 mod manager;
+mod media;
+mod models;
 mod provider;
+mod query;
+mod resources;
+pub mod scopes;
+mod support;
+pub mod testing;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use builder::CommentBuilder;
+pub use config::{AttachmentVisibility, BlocklistAction, CommentOrder, CommentsConfig, DeletedComments, OnMissing};
+pub use contract::CommentsApi;
+pub use contracts::{CommentPolicy, MentionResolver, NoMentions};
+pub use data::{Mentioned, Meta, UpdateComment, WriteComment};
+pub use enums::CommentStatus;
+pub use error::CommentsError;
+pub use fake::{CommentsFake, Recorded, RecordedCall, RecordedTransfer};
+pub use helper::{by_author, comments, for_subject, on, query};
+pub use likes_for_rust_laravel::{clear_actor, set_actor};
+pub use manager::CommentsManager;
+pub use models::{
+    Comment, CommentFactory, CommentLock, CommentLockFactory, CommentMention, CommentMentionFactory, CommentRevision,
+    CommentRevisionFactory,
+};
+pub use provider::CommentsServiceProvider;
+pub use query::{CommentNode, CommentQuery, MetaValue};
+pub use resources::{AUTHOR_ROLE, CommentResource, EDITOR_ROLE, revision_resource};
+pub use support::meta_path::column as meta_column;
+pub use support::tokens::extract_uuids as media_tokens;
+pub use traits::{GivesComments, HasComments};
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+/// The translation namespace (`comments::comments.…`).
+pub const NAMESPACE: &str = "comments";
