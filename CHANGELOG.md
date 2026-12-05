@@ -18,3 +18,8 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 - Attachments through the media library, signed URLs for private ones, and inline `[media:UUID]` rendering.
 - `CommentResource` JSON with swappable author and editor references, the `CommentsFake` and database assertions.
 - The PHP twin's tables, events, messages (en, sk) and JSON, pinned by its contract fixtures.
+
+### Fixed
+
+- Loading replies, liked states and report counts onto a list of more than ~32,000 comments no
+  longer exceeds the driver's bound-parameter limit (keys are bound 1,000 at a time).

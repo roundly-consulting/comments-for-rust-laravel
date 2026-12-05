@@ -642,3 +642,47 @@ async fn the_policy_gates_every_ability(app: Application) -> laravel::Result<()>
     comments_for_rust_laravel::clear_actor().await;
     Ok(())
 }
+
+/// More comments than SQLite (32,766) binds in one statement.
+const MANY: i64 = 33_000;
+
+#[laravel::test(app = common::create)]
+async fn loads_onto_more_comments_than_one_statement_binds(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (post, ada) = (common::post().await?, common::actor().await?);
+    let post_id = post.id;
+    laravel::db::query!(
+        "INSERT INTO comments (visible, status, commentable_type, commentable_id, comment) \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {MANY}) \
+         SELECT TRUE, 'approved', 'PostTestModel', {post_id}, 'bulk' FROM n"
+    )
+    .insert()
+    .await?;
+    let first = Comment::query()
+        .order_by(Comment::id.asc())
+        .first()
+        .await?
+        .expect("a comment");
+    on(r(&post)).body("reply").reply(&first).post().await?;
+
+    let nodes = for_subject(&r(&post))
+        .roots_only()
+        .with_replies()
+        .with_liked_state(Some(r(&ada)))
+        .with_report_counts()
+        .get()
+        .await?;
+
+    assert_eq!(i64::try_from(nodes.len())?, MANY);
+    let head = nodes
+        .iter()
+        .find(|node| node.id == first.id)
+        .expect("the first comment");
+    assert_eq!(head.replies.as_ref().map(Vec::len), Some(1));
+    assert!(
+        nodes
+            .iter()
+            .all(|node| node.report_count == Some(0) && node.liked_state.is_some())
+    );
+    Ok(())
+}

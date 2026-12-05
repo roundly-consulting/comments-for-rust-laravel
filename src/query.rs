@@ -390,7 +390,10 @@ impl CommentQuery {
         }
         if let Some(viewer) = &self.liked_state {
             let refs: Vec<ModelRef> = nodes.iter().map(|node| node.model_ref()).collect();
-            let states = likes_for_rust_laravel::liked_states(&refs, viewer.clone(), None).await?;
+            let mut states = HashMap::new();
+            for chunk in refs.chunks(BOUND) {
+                states.extend(likes_for_rust_laravel::liked_states(chunk, viewer.clone(), None).await?);
+            }
             for node in &mut nodes {
                 node.liked_state = Some(states.get(&node.model_ref()).cloned().unwrap_or_default());
             }
@@ -470,6 +473,10 @@ enum Bulk {
     Delete,
 }
 
+/// Keys bound per `IN (…)`: a page of thousands of comments stays under every driver's
+/// parameter limit (SQLite 32,766, PostgreSQL 65,535).
+const BOUND: usize = 1_000;
+
 /// Loads `remaining` levels of replies under `nodes`, level by level.
 pub(crate) async fn load_replies(
     nodes: &mut [CommentNode],
@@ -481,20 +488,26 @@ pub(crate) async fn load_replies(
         return Ok(());
     }
     let parents: Vec<i64> = nodes.iter().map(|node| node.id).collect();
-    let mut query = Comment::query().filter(Comment::parent_id.is_in(parents.into_iter().map(Some)));
-    if public_only {
-        query = query.filter(Comment::public());
+    let mut children: Vec<CommentNode> = Vec::new();
+    for chunk in parents.chunks(BOUND) {
+        let mut query = Comment::query().filter(Comment::parent_id.is_in(chunk.iter().copied().map(Some)));
+        if public_only {
+            query = query.filter(Comment::public());
+        }
+        if !with_deleted {
+            query = query.filter(Comment::kept());
+        }
+        children.extend(
+            query
+                .order_by(Comment::id.asc())
+                .get()
+                .await?
+                .into_iter()
+                .map(CommentNode::new),
+        );
     }
-    if !with_deleted {
-        query = query.filter(Comment::kept());
-    }
-    let mut children: Vec<CommentNode> = query
-        .order_by(Comment::id.asc())
-        .get()
-        .await?
-        .into_iter()
-        .map(CommentNode::new)
-        .collect();
+    // One order across the chunks, as one query would give.
+    children.sort_by_key(|child| child.id);
     if remaining > 1 {
         Box::pin(load_replies(&mut children, remaining - 1, public_only, with_deleted)).await?;
     }
@@ -510,24 +523,28 @@ pub(crate) async fn load_replies(
     Ok(())
 }
 
-/// The report count of each node, in one query.
+/// The report count of each node, one query per 1,000 nodes.
 async fn report_counts(nodes: &[CommentNode]) -> Result<HashMap<i64, u64>, CommentsError> {
     if nodes.is_empty() {
         return Ok(HashMap::new());
     }
     let ids: Vec<i64> = nodes.iter().map(|node| node.id).collect();
-    let rows: Vec<(i64, i64)> = db::table("comments")
-        .select((
-            "comments.id",
-            reports_for_rust_laravel::scopes::report_count::<Comment>(None).alias("aggregate"),
-        ))
-        .filter(col("comments.id").is_in(ids))
-        .get()
-        .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, count)| (id, u64::try_from(count).unwrap_or(0)))
-        .collect())
+    let mut counts = HashMap::with_capacity(ids.len());
+    for chunk in ids.chunks(BOUND) {
+        let rows: Vec<(i64, i64)> = db::table("comments")
+            .select((
+                "comments.id",
+                reports_for_rust_laravel::scopes::report_count::<Comment>(None).alias("aggregate"),
+            ))
+            .filter(col("comments.id").is_in(chunk.to_vec()))
+            .get()
+            .await?;
+        counts.extend(
+            rows.into_iter()
+                .map(|(id, count)| (id, u64::try_from(count).unwrap_or(0))),
+        );
+    }
+    Ok(counts)
 }
 
 /// Turns a meta value into JSON (for callers comparing in memory).
