@@ -31,12 +31,22 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
 cargo add comments-for-rust-laravel
+cargo add approvals-for-rust-laravel   # reports' moderation runs on it
+cargo add likes-for-rust-laravel
+cargo add media-library-for-rust-laravel
+cargo add reports-for-rust-laravel
+cargo add package-toolkit-for-rust-laravel   # ModelRef
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
 
 ## Usage
 
 Give comments with one trait, receive them with another, and register the providers (comments
-store their attachments with the media library, and are likeable and reportable):
+store their attachments with the media library, and are likeable and reportable; reports run on
+approvals):
 
 ```rust
 use comments_for_rust_laravel::{Comment, CommentsServiceProvider, GivesComments, HasComments};
@@ -46,6 +56,7 @@ impl GivesComments for User {}
 
 Application::configure().with_providers(|providers| {
     providers.add(MediaLibraryServiceProvider::default().model::<Comment>());
+    providers.add(ApprovalsServiceProvider::new()); // reports' moderation runs on approvals
     providers.add(LikesServiceProvider);
     providers.add(ReportsServiceProvider::new().reportable::<Comment>());
     providers.add(CommentsServiceProvider);
