@@ -22,7 +22,7 @@ pub(crate) enum Ability<'a> {
 /// The acting model: the likes crate's bound [`ResolveActor`] (the one actor every roundly crate
 /// reads), else the context's.
 pub(crate) async fn actor() -> Result<Option<ModelRef>, CommentsError> {
-    match laravel::resolve::<dyn ResolveActor>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<dyn ResolveActor>().await {
         Ok(resolver) => Ok(resolver.resolve().await?),
         Err(_) => Ok(ContextActor.resolve().await?),
     }
@@ -38,7 +38,7 @@ pub(crate) async fn authorize(ability: Ability<'_>) -> Result<(), CommentsError>
     if !CommentsConfig::current().authorization {
         return Ok(());
     }
-    let policy = laravel::resolve::<dyn CommentPolicy>().await?;
+    let policy = package_toolkit_for_rust_laravel::app::resolve::<dyn CommentPolicy>().await?;
     let user = actor().await?;
     let user = user.as_ref();
     let allowed = match ability {

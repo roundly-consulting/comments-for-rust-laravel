@@ -2,6 +2,9 @@
 //! inline media tokens, meta paths) and messages, and a fixed scenario's rows, events, threaded
 //! JSON resource, orderings, counts and moderation flows.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::future::Future;

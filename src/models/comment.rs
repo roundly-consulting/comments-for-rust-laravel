@@ -9,7 +9,7 @@ use crate::data::Meta;
 use crate::enums::CommentStatus;
 use crate::error::CommentsError;
 use crate::models::{CommentMention, CommentRevision};
-use crate::support::keys;
+use crate::support::keys::{self, HostKey};
 
 /// A comment on a host model, or a reply to one (`parent_id` set): who wrote it, what about, its
 /// text, its moderation status and public visibility, its thread lock and its metadata.
@@ -34,11 +34,11 @@ pub struct Comment {
     /// The author's morph name (`None`: a guest).
     pub actor_type: Option<String>,
     /// The author's key.
-    pub actor_id: Option<i64>,
+    pub actor_id: Option<HostKey>,
     /// The subject's morph name.
     pub commentable_type: String,
     /// The subject's key.
-    pub commentable_id: i64,
+    pub commentable_id: HostKey,
     /// The text, trimmed.
     pub comment: String,
     /// When its thread was locked.
@@ -100,7 +100,7 @@ impl Comment {
     ///
     /// # Errors
     ///
-    /// [`CommentsError::UnsupportedKey`] for a subject whose key isn't an integer.
+    /// [`CommentsError::UnsupportedKey`] for a subject key this build doesn't store ([`HostKey`]).
     pub fn on(subject: &ModelRef) -> Result<Condition, CommentsError> {
         let id = keys::key_of(subject)?;
         Ok(Self::commentable_type.eq(subject.kind.clone()) & Self::commentable_id.eq(id))
@@ -110,7 +110,7 @@ impl Comment {
     ///
     /// # Errors
     ///
-    /// [`CommentsError::UnsupportedKey`] for an author whose key isn't an integer.
+    /// [`CommentsError::UnsupportedKey`] for an author key this build doesn't store.
     pub fn by(author: &ModelRef) -> Result<Condition, CommentsError> {
         let id = keys::key_of(author)?;
         Ok(Self::actor_type.eq(Some(author.kind.clone())) & Self::actor_id.eq(Some(id)))
@@ -125,13 +125,13 @@ impl Comment {
     /// The subject.
     #[must_use]
     pub fn commentable(&self) -> ModelRef {
-        ModelRef::new(self.commentable_type.clone(), RefKey::Int(self.commentable_id))
+        ModelRef::new(self.commentable_type.clone(), keys::to_ref(&self.commentable_id))
     }
 
     /// The author (`None`: a guest).
     #[must_use]
     pub fn actor(&self) -> Option<ModelRef> {
-        keys::stored(self.actor_type.as_ref(), self.actor_id)
+        keys::stored(self.actor_type.as_ref(), self.actor_id.as_ref())
     }
 
     /// This comment as a host-model reference (`comment`, its key): what likes, reports and the
@@ -291,7 +291,7 @@ impl CommentFactory {
             status: CommentStatus::Approved,
             comment: fake.sentence(),
             commentable_type: "user",
-            commentable_id: fake.number(1..=i64::from(i32::MAX)),
+            commentable_id: super::fake_key(fake),
         })
     }
 

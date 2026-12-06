@@ -18,7 +18,7 @@ pub struct CommentMention {
     /// The mentioned model's morph name.
     pub mentionable_type: Option<String>,
     /// The mentioned model's key.
-    pub mentionable_id: Option<i64>,
+    pub mentionable_id: Option<crate::support::keys::HostKey>,
     /// When the mentioned model was notified.
     pub notified_at: Option<Timestamp>,
     /// When it was stored.
@@ -36,13 +36,13 @@ impl CommentMention {
     /// The mentioned model, when the handle resolved to one.
     #[must_use]
     pub fn mentionable(&self) -> Option<ModelRef> {
-        keys::stored(self.mentionable_type.as_ref(), self.mentionable_id)
+        keys::stored(self.mentionable_type.as_ref(), self.mentionable_id.as_ref())
     }
 
     /// `type|key` of the mentioned model: who is notified once (the PHP `mentionedIdentity()`).
     #[must_use]
     pub fn mentioned_identity(&self) -> Option<String> {
-        keys::identity(self.mentionable_type.as_ref(), self.mentionable_id)
+        keys::identity(self.mentionable_type.as_ref(), self.mentionable_id.as_ref())
     }
 }
 

@@ -36,8 +36,8 @@ pub(crate) fn public() -> Condition {
 ///
 /// # Errors
 ///
-/// [`CommentsError::UnsupportedKey`](crate::CommentsError::UnsupportedKey) for a key that isn't an
-/// integer, or a database error.
+/// [`CommentsError::UnsupportedKey`](crate::CommentsError::UnsupportedKey) for a key this build
+/// doesn't store ([`HostKey`](crate::HostKey)), or a database error.
 pub async fn comment_counts(
     subjects: &[package_toolkit_for_rust_laravel::reference::ModelRef],
 ) -> Result<std::collections::HashMap<package_toolkit_for_rust_laravel::reference::ModelRef, u64>, crate::CommentsError>
@@ -52,7 +52,7 @@ pub async fn comment_counts(
     if any.is_empty() {
         return Ok(counts);
     }
-    let rows: Vec<(String, i64, i64)> = db::table("comments")
+    let rows: Vec<(String, crate::support::keys::HostKey, i64)> = db::table("comments")
         .select((
             "comments.commentable_type",
             "comments.commentable_id",

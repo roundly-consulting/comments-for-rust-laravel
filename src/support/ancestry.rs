@@ -47,7 +47,7 @@ pub(crate) async fn thread_locked(comment: &Comment) -> Result<bool, CommentsErr
 }
 
 /// Whether the subject `kind`#`id` is locked against new and edited comments.
-pub(crate) async fn subject_locked(kind: &str, id: i64) -> Result<bool, CommentsError> {
+pub(crate) async fn subject_locked(kind: &str, id: crate::support::keys::HostKey) -> Result<bool, CommentsError> {
     Ok(CommentLock::query()
         .filter(CommentLock::lockable_type.eq(kind) & CommentLock::lockable_id.eq(id))
         .exists()

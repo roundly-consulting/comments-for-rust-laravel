@@ -19,6 +19,20 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 - `CommentResource` JSON with swappable author and editor references, the `CommentsFake` and database assertions.
 - The PHP twin's tables, events, messages (en, sk) and JSON, pinned by its contract fixtures.
 
+- UUID and ULID host keys (`COMMENTS_KEY_TYPE=uuid|ulid`, as in PHP) with the `uuid-keys` /
+  `ulid-keys` feature; `HostKey` and `host_key_type()` name the build's type.
+- `UnsupportedKey` is translated (`comments::keys.unsupported_*`, en and sk).
+- `ModelRef`, `RefKey`, `RenderReference`, `async_trait` and the enums' `Helpers` are re-exported,
+  so hosts don't add the toolkit or the enums crate for them.
+- CI runs the doctests and the string-key builds.
+
+### Changed
+
+- `comments()`, every `CommentsManager` call and every `CommentQuery` read return an error outside
+  a running application instead of panicking.
+- A host key given as text is read only in its canonical spelling: `"5"` names row 5, `"05"`, `"+5"`
+  and `" 5"` are `UnsupportedKey` (they were read as 5).
+
 ### Fixed
 
 - Loading replies, liked states and report counts onto a list of more than ~32,000 comments no

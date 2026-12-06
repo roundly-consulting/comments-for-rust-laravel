@@ -64,9 +64,11 @@ pub enum CommentsError {
     #[status(422)]
     TransferSameSubject,
 
-    /// A host model reference whose key isn't an integer: the comments columns hold integer keys
-    /// (`COMMENTS_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// A host model reference whose key isn't one the comments columns hold: an integer
+    /// (`COMMENTS_KEY_TYPE=bigint`), a UUID or a ULID with the `uuid-keys` / `ulid-keys` feature,
+    /// each in its canonical spelling (`"05"` is refused, `"5"` names row 5). A Rust-only line
+    /// (`comments::keys.unsupported_*`, no PHP twin).
+    #[error("{}", translation::trans_with(crate::support::keys::unsupported_line(), &[("model", &format!("{}#{}", .0.kind, .0.id))]))]
     #[status(422)]
     UnsupportedKey(ModelRef),
 

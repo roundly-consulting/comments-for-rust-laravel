@@ -75,9 +75,17 @@ pub use models::{
 pub use provider::CommentsServiceProvider;
 pub use query::{CommentNode, CommentQuery, MetaValue};
 pub use resources::{AUTHOR_ROLE, CommentResource, EDITOR_ROLE, revision_resource};
+pub use support::keys::{HostKey, host_key_type};
 pub use support::meta_path::column as meta_column;
 pub use support::tokens::extract_uuids as media_tokens;
 pub use traits::{GivesComments, HasComments};
+
+// Hosts pass host models (`ModelRef`), implement `CommentPolicy` / `MentionResolver`
+// (`async_trait`) or the author/editor rendering (`RenderReference`), and read `CommentStatus` labels (`Helpers`) without adding the toolkit or the
+// enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 
 /// The translation namespace (`comments::comments.…`).
 pub const NAMESPACE: &str = "comments";

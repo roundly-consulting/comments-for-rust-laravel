@@ -31,7 +31,9 @@ pub struct CommentsConfig {
     pub run_migrations: bool,
 
     /// The key type of the actor, commentable, mentionable, lockable and editor columns
-    /// (`COMMENTS_KEY_TYPE`): only `bigint` is supported.
+    /// (`COMMENTS_KEY_TYPE`): `bigint`, `uuid` or `ulid`. It must be the type this build stores
+    /// ([`host_key_type`](crate::host_key_type)): `uuid` and `ulid` need the `uuid-keys` /
+    /// `ulid-keys` feature.
     #[env("COMMENTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -246,12 +248,23 @@ impl CommentsConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, a junk length or depth, an unknown
+    /// The first problem: a key type other than the one this build stores, a junk length or depth, an unknown
     /// order, action, mode, visibility or strategy, a blocklist that isn't a list of non-empty
     /// strings (or holds a pattern the regex engine can't compile), a junk size, width or
     /// lifetime, or a blank mime type.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("comments.key_type", or(&self.key_type, "bigint"), &["bigint"])?;
+        let key_type = or(&self.key_type, "bigint").to_ascii_lowercase();
+        ensure_one_of("comments.key_type", &key_type, &["bigint", "uuid", "ulid"])?;
+        if key_type != crate::support::keys::host_key_type() {
+            return Err(ConfigError::invalid(
+                "comments.key_type",
+                &self.key_type,
+                format!(
+                    "expected {}, the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    crate::support::keys::host_key_type()
+                ),
+            ));
+        }
         self.max_length()?;
         self.max_depth()?;
         self.order()?;

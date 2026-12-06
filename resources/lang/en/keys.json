@@ -1,0 +1,5 @@
+{
+    "unsupported_integer": "Only integer model keys are supported, [:model] given.",
+    "unsupported_uuid": "Only UUID model keys are supported, [:model] given.",
+    "unsupported_ulid": "Only ULID model keys are supported, [:model] given."
+}

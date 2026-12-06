@@ -47,7 +47,8 @@ async fn hide(subject: Option<ModelRef>) -> laravel::Result<()> {
     if subject.kind != <Comment as laravel::model::Model>::META.morph {
         return Ok(());
     }
-    let Ok(id) = crate::support::keys::key_of(&subject) else {
+    // A comment's own key is an integer whatever `COMMENTS_KEY_TYPE` says.
+    let Some(id) = subject.int_key() else {
         return Ok(());
     };
     let comment = Comment::query()

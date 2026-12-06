@@ -1,5 +1,8 @@
 //! Attachments through the media library and inline `[media:UUID]` rendering.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::io::Cursor;

@@ -15,7 +15,7 @@ use crate::query::CommentQuery;
 ///
 /// Outside an application, or when the provider isn't registered.
 pub async fn comments() -> laravel::Result<Inject<dyn CommentsApi>> {
-    laravel::resolve::<dyn CommentsApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn CommentsApi>().await
 }
 
 /// A fluent comment on `commentable` (the PHP `Comments::on()`).

@@ -1,5 +1,8 @@
 //! Writing, editing, moderating, locking, mentioning, querying and transferring comments.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::sync::Arc;
@@ -60,13 +63,39 @@ async fn a_comment_is_written_trimmed_and_approved(app: Application) -> laravel:
 }
 
 #[laravel::test(app = common::create)]
-async fn a_string_key_reads_as_its_integer(app: Application) -> laravel::Result<()> {
+async fn a_string_key_reads_as_its_integer_only_when_canonical(app: Application) -> laravel::Result<()> {
     let _ = &app;
     let post = common::post().await?;
-    let subject = ModelRef::new("PostTestModel", RefKey::String(format!("0{}", post.id)));
+    let subject = ModelRef::new("PostTestModel", RefKey::String(post.id.to_string()));
     on(subject.clone()).body("Hi").post().await?;
     assert_eq!(for_subject(&subject).count().await?, 1);
     assert_eq!(for_subject(&r(&post)).count().await?, 1);
+    // `"05"`, `"+5"` and `" 5"` never alias row 5.
+    for spelling in [
+        format!("0{}", post.id),
+        format!("+{}", post.id),
+        format!(" {}", post.id),
+    ] {
+        let alias = ModelRef::new("PostTestModel", RefKey::String(spelling.clone()));
+        assert!(
+            matches!(
+                on(alias.clone()).body("Hi").post().await,
+                Err(CommentsError::UnsupportedKey(_))
+            ),
+            "{spelling}"
+        );
+        assert!(
+            matches!(for_subject(&alias).count().await, Err(CommentsError::UnsupportedKey(_))),
+            "{spelling}"
+        );
+        assert!(
+            matches!(
+                comments().await?.lock(&alias).await,
+                Err(CommentsError::UnsupportedKey(_))
+            ),
+            "{spelling}"
+        );
+    }
     let junk = ModelRef::new("PostTestModel", RefKey::String("abc".to_owned()));
     assert!(matches!(
         on(junk.clone()).body("Hi").post().await,
@@ -685,4 +714,50 @@ async fn loads_onto_more_comments_than_one_statement_binds(app: Application) -> 
             .all(|node| node.report_count == Some(0) && node.liked_state.is_some())
     );
     Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_unsupported_key_is_translated(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let unsupported = on(ModelRef::new("x", RefKey::String("abc".to_owned())))
+        .body("Hi")
+        .post()
+        .await
+        .unwrap_err();
+    assert!(matches!(unsupported, CommentsError::UnsupportedKey(_)));
+    package_toolkit_for_rust_laravel::locale::set("sk");
+    let slovak = unsupported.to_string();
+    package_toolkit_for_rust_laravel::locale::set("en");
+    assert_eq!(slovak, "Podporované sú iba celočíselné kľúče modelov, zadané: [x#abc].");
+    assert_eq!(
+        unsupported.to_string(),
+        "Only integer model keys are supported, [x#abc] given."
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    use comments_for_rust_laravel::{CommentsApi, CommentsManager};
+
+    let subject = ModelRef::new("PostTestModel", 1_i64);
+    let errors = [
+        comments().await.err().map(|error| error.to_string()),
+        CommentsManager
+            .is_locked(&subject)
+            .await
+            .err()
+            .map(|error| error.to_string()),
+        CommentsManager
+            .write(WriteComment::new(subject.clone(), "Hi"))
+            .await
+            .err()
+            .map(|error| error.to_string()),
+        for_subject(&subject).count().await.err().map(|error| error.to_string()),
+        on(subject).body("Hi").post().await.err().map(|error| error.to_string()),
+    ];
+    for error in errors {
+        let error = error.unwrap_or_else(|| panic!("ran outside an application"));
+        assert!(error.contains("needs a running Laravel Rust application"), "{error}");
+    }
 }

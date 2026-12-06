@@ -20,7 +20,7 @@ pub struct CommentRevision {
     /// The editor's morph name.
     pub editor_type: Option<String>,
     /// The editor's key.
-    pub editor_id: Option<i64>,
+    pub editor_id: Option<crate::support::keys::HostKey>,
     /// When the edit was made.
     pub created_at: Option<Timestamp>,
     /// When it last changed.
@@ -36,7 +36,7 @@ impl CommentRevision {
     /// Who made the edit, when known.
     #[must_use]
     pub fn editor(&self) -> Option<ModelRef> {
-        keys::stored(self.editor_type.as_ref(), self.editor_id)
+        keys::stored(self.editor_type.as_ref(), self.editor_id.as_ref())
     }
 
     /// When the edit was made (the PHP `editedAt()`).

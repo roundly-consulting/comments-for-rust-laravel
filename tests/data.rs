@@ -1,5 +1,8 @@
 //! The input structs, the metadata bag and the error statuses.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use comments_for_rust_laravel::{Comment, CommentsError, Meta, UpdateComment, WriteComment};
@@ -80,11 +83,6 @@ fn errors_map_to_php_statuses() {
             "{error:?}"
         );
     }
-    let unsupported = CommentsError::UnsupportedKey(ModelRef::new("x", RefKey::String("abc".to_owned())));
-    assert_eq!(
-        unsupported.to_string(),
-        "Only integer model keys are supported, [x#abc] given."
-    );
     let lifted = CommentsError::lift(laravel::Error::from(CommentsError::Locked));
     assert!(matches!(lifted, CommentsError::Locked));
     assert!(matches!(

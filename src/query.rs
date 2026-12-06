@@ -319,6 +319,8 @@ impl CommentQuery {
         if let Some(error) = &self.error {
             return Err(error.clone());
         }
+        // Every read runs on the application's database: an error, not a panic, outside one.
+        package_toolkit_for_rust_laravel::app::ensure_running("CommentQuery")?;
         let mut query = Comment::query();
         if !self.with_deleted {
             query = query.filter(Comment::kept());

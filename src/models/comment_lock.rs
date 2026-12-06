@@ -1,6 +1,6 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 /// A subject locked against new and edited comments: one row per subject.
 #[model]
@@ -10,7 +10,7 @@ pub struct CommentLock {
     /// The subject's morph name.
     pub lockable_type: String,
     /// The subject's key.
-    pub lockable_id: i64,
+    pub lockable_id: crate::support::keys::HostKey,
     /// When it was locked.
     pub created_at: Option<Timestamp>,
     /// When it last changed.
@@ -21,7 +21,10 @@ impl CommentLock {
     /// The locked subject.
     #[must_use]
     pub fn lockable(&self) -> ModelRef {
-        ModelRef::new(self.lockable_type.clone(), RefKey::Int(self.lockable_id))
+        ModelRef::new(
+            self.lockable_type.clone(),
+            crate::support::keys::to_ref(&self.lockable_id),
+        )
     }
 }
 
@@ -34,7 +37,7 @@ impl CommentLockFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<CommentLock> {
         create!(CommentLock {
             lockable_type: "user",
-            lockable_id: fake.number(1..=i64::from(i32::MAX)),
+            lockable_id: super::fake_key(fake),
         })
     }
 

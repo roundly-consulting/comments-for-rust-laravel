@@ -35,12 +35,20 @@ cargo add approvals-for-rust-laravel   # reports' moderation runs on it
 cargo add likes-for-rust-laravel
 cargo add media-library-for-rust-laravel
 cargo add reports-for-rust-laravel
-cargo add package-toolkit-for-rust-laravel   # ModelRef
 ```
+
+The last four are companions whose providers your app registers. `ModelRef`, `RefKey`,
+`async_trait`, `RenderReference` and the enums' `Helpers` come re-exported from this crate, so the
+toolkit is no install line.
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
-`database-sqlite`) completes the build.
+`database-sqlite`) completes the build. Host models keyed by UUID or ULID (`COMMENTS_KEY_TYPE`)
+take one key feature in `Cargo.toml`:
+
+```toml
+comments-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+```
 
 ## Usage
 

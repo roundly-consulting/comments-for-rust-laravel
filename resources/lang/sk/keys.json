@@ -1,0 +1,5 @@
+{
+    "unsupported_integer": "Podporované sú iba celočíselné kľúče modelov, zadané: [:model].",
+    "unsupported_uuid": "Podporované sú iba kľúče modelov vo formáte UUID, zadané: [:model].",
+    "unsupported_ulid": "Podporované sú iba kľúče modelov vo formáte ULID, zadané: [:model]."
+}

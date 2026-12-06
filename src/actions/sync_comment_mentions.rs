@@ -49,7 +49,7 @@ impl SyncCommentMentions {
                     Some(target) => (Some(target.kind.clone()), Some(keys::key_of(target)?)),
                     None => (None, None),
                 };
-                let identity = keys::identity(mentionable_type.as_ref(), mentionable_id);
+                let identity = keys::identity(mentionable_type.as_ref(), mentionable_id.as_ref());
                 let notified_at = identity.filter(|identity| notified.contains(identity)).map(|_| now());
                 create!(CommentMention {
                     comment_id: comment.id,
@@ -68,7 +68,7 @@ impl SyncCommentMentions {
 /// Who `handle` mentions: the resolved model, a group's members (each once, the author left
 /// out), or `[None]`, the raw handle linked to no one.
 async fn targets(handle: &str, comment: &Comment) -> Result<Vec<Option<ModelRef>>, CommentsError> {
-    let resolved = match laravel::resolve::<dyn MentionResolver>().await {
+    let resolved = match package_toolkit_for_rust_laravel::app::resolve::<dyn MentionResolver>().await {
         Ok(resolver) => resolver.resolve(handle).await?,
         Err(_) => NoMentions.resolve(handle).await?,
     };
@@ -76,12 +76,12 @@ async fn targets(handle: &str, comment: &Comment) -> Result<Vec<Option<ModelRef>
         Mentioned::Nobody => Ok(vec![None]),
         Mentioned::Model(model) => Ok(vec![Some(keys::normalised(&model)?)]),
         Mentioned::Group(members) => {
-            let author = keys::identity(comment.actor_type.as_ref(), comment.actor_id);
+            let author = keys::identity(comment.actor_type.as_ref(), comment.actor_id.as_ref());
             let mut seen: Vec<String> = Vec::new();
             let mut targets = Vec::new();
             for member in members {
                 let member = keys::normalised(&member)?;
-                let identity = keys::identity(Some(&member.kind), Some(keys::key_of(&member)?));
+                let identity = keys::identity(Some(&member.kind), Some(&keys::key_of(&member)?));
                 let Some(identity) = identity else {
                     continue;
                 };
