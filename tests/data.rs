@@ -34,6 +34,16 @@ fn metadata_reads_and_merges_like_php() {
 }
 
 #[test]
+fn a_list_index_is_read_only_in_its_canonical_spelling() {
+    let meta = Meta::from_value(json!({"a": ["x", "y"]}));
+    assert_eq!(meta.get("a.1"), Some(&json!("y")));
+    assert_eq!(meta.get("a.0"), Some(&json!("x")));
+    for path in ["a.01", "a.+1", "a. 1", "a.-0"] {
+        assert_eq!(meta.get(path), None, "{path}: PHP's data_get misses it");
+    }
+}
+
+#[test]
 fn the_inputs_build_fluently() {
     let post = ModelRef::new("PostTestModel", RefKey::Int(1));
     let ada = ModelRef::new("ActorTestModel", RefKey::Int(2));

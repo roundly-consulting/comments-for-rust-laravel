@@ -45,7 +45,15 @@ impl Meta {
         for segment in segments {
             current = match current {
                 Value::Object(map) => map.get(segment)?,
-                Value::Array(items) => items.get(segment.parse::<usize>().ok()?)?,
+                // Only the canonical spelling is a list index: PHP's `"01"` or `"+1"` is a
+                // string key no list has.
+                Value::Array(items) => {
+                    let index = segment.parse::<usize>().ok()?;
+                    if index.to_string() != segment {
+                        return None;
+                    }
+                    items.get(index)?
+                }
                 _ => return None,
             };
         }

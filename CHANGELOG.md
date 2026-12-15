@@ -41,3 +41,5 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
   (`/caf[eé]/`): it matches its UTF-8 bytes, as PCRE does, instead of failing the boot.
 - A blocklist entry that opens with a multibyte character (`—spam—`) is a whole word, as in PHP,
   not a pattern between the dashes.
+- `Meta::get` (and `meta_value`, `meta_or`, `has_meta`) reads a list index only in its canonical
+  spelling: `a.01` and `a.+1` miss, as PHP's `data_get` does.
