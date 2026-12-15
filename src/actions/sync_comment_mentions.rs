@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::model::create;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -16,9 +18,33 @@ use crate::support::{keys, mentions};
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SyncCommentMentions;
 
+/// Who each handle mentions, resolved ahead of a write.
+pub(crate) type Resolved = HashMap<String, Vec<Option<ModelRef>>>;
+
 impl SyncCommentMentions {
+    /// Resolves every handle in `body`, written by `author` (its `type|id` identity), before the
+    /// comment is stored: a resolver that fails then leaves nothing behind.
+    pub(crate) async fn resolve(&self, body: &str, author: Option<&String>) -> Result<Resolved, CommentsError> {
+        let mut resolved = Resolved::new();
+        for handle in mentions::handles(body) {
+            let found = targets(&handle, author).await?;
+            resolved.insert(handle, found);
+        }
+        Ok(resolved)
+    }
+
     /// Syncs `comment`'s mentions.
     pub(crate) async fn execute(&self, comment: &Comment) -> Result<(), CommentsError> {
+        self.execute_resolved(comment, Resolved::new()).await
+    }
+
+    /// Syncs `comment`'s mentions, taking a new handle's targets from `resolved` when it holds them.
+    pub(crate) async fn execute_resolved(
+        &self,
+        comment: &Comment,
+        mut resolved: Resolved,
+    ) -> Result<(), CommentsError> {
+        let author = keys::identity(comment.actor_type.as_ref(), comment.actor_id.as_ref());
         let existing = comment.mentions().await?;
         // Read before the dropped rows go: a person re-mentioned under another handle keeps the
         // notification they already had.
@@ -44,7 +70,11 @@ impl SyncCommentMentions {
             if stored.contains(&handle) {
                 continue;
             }
-            for target in targets(handle, comment).await? {
+            let found = match resolved.remove(handle) {
+                Some(found) => found,
+                None => targets(handle, author.as_ref()).await?,
+            };
+            for target in found {
                 let (mentionable_type, mentionable_id) = match &target {
                     Some(target) => (Some(target.kind.clone()), Some(keys::key_of(target)?)),
                     None => (None, None),
@@ -65,27 +95,30 @@ impl SyncCommentMentions {
     }
 }
 
-/// Who `handle` mentions: the resolved model, a group's members (each once, the author left
-/// out), or `[None]`, the raw handle linked to no one.
-async fn targets(handle: &str, comment: &Comment) -> Result<Vec<Option<ModelRef>>, CommentsError> {
+/// Who `handle` mentions: the resolved model, a group's members (each once, the author and any
+/// key this build can't store left out), or `[None]`, the raw handle linked to no one.
+async fn targets(handle: &str, author: Option<&String>) -> Result<Vec<Option<ModelRef>>, CommentsError> {
     let resolved = match package_toolkit_for_rust_laravel::app::resolve::<dyn MentionResolver>().await {
         Ok(resolver) => resolver.resolve(handle).await?,
         Err(_) => NoMentions.resolve(handle).await?,
     };
     match resolved {
         Mentioned::Nobody => Ok(vec![None]),
-        Mentioned::Model(model) => Ok(vec![Some(keys::normalised(&model)?)]),
+        // A model whose key this build can't store is no one the columns can name: the raw
+        // handle, as a group member of that kind is skipped (the PHP `is_scalar` check).
+        Mentioned::Model(model) => Ok(vec![keys::normalised(&model).ok()]),
         Mentioned::Group(members) => {
-            let author = keys::identity(comment.actor_type.as_ref(), comment.actor_id.as_ref());
             let mut seen: Vec<String> = Vec::new();
             let mut targets = Vec::new();
             for member in members {
-                let member = keys::normalised(&member)?;
-                let identity = keys::identity(Some(&member.kind), Some(&keys::key_of(&member)?));
-                let Some(identity) = identity else {
+                let Ok(id) = keys::key_of(&member) else {
                     continue;
                 };
-                if author.as_ref() == Some(&identity) || seen.contains(&identity) {
+                let member = ModelRef::new(member.kind.clone(), keys::to_ref(&id));
+                let Some(identity) = keys::identity(Some(&member.kind), Some(&id)) else {
+                    continue;
+                };
+                if author == Some(&identity) || seen.contains(&identity) {
                     continue;
                 }
                 seen.push(identity);

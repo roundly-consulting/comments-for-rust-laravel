@@ -1,7 +1,7 @@
 use laravel::model::create;
 
 use crate::actions::sync_comment_mentions::SyncCommentMentions;
-use crate::actions::validate;
+use crate::actions::{transaction, validate};
 use crate::config::CommentsConfig;
 use crate::data;
 use crate::enums::CommentStatus;
@@ -17,8 +17,8 @@ use crate::support::{ancestry, keys};
 /// body is trimmed and checked; a reply may not sit deeper than `COMMENTS_MAX_DEPTH` (deleted
 /// ancestors count); a locked thread or subject refuses it; the blocklist holds or rejects it,
 /// otherwise it starts `pending` under `COMMENTS_REQUIRE_APPROVAL` and `approved` without. Then its
-/// `@mentions` are stored, and notified once it is approved. Dispatches
-/// [`CommentCreated`](crate::events::CommentCreated).
+/// `@mentions` are resolved before the row is stored, stored in the same transaction as the row,
+/// and notified once it is approved. Dispatches [`CommentCreated`](crate::events::CommentCreated).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WriteComment;
 
@@ -75,19 +75,28 @@ impl WriteComment {
             None => (None, None),
         };
         let meta = (!input.meta.is_empty()).then_some(input.meta);
-        let comment = create!(Comment {
-            visible: input.visible,
-            status,
-            parent_id: input.parent.as_ref().map(|parent| parent.id),
-            actor_type,
-            actor_id,
-            commentable_type: subject.kind.clone(),
-            commentable_id: subject_id,
-            comment: body,
-            meta,
+        // Mentions resolve before the row is stored: a resolver error leaves no comment and fires
+        // no `CommentCreated`.
+        let author_identity = keys::identity(actor_type.as_ref(), actor_id.as_ref());
+        let resolved = SyncCommentMentions.resolve(&body, author_identity.as_ref()).await?;
+        let parent_id = input.parent.as_ref().map(|parent| parent.id);
+        // One unit with the mention rows: a failed insert leaves no comment behind.
+        transaction(async move || {
+            let comment = create!(Comment {
+                visible: input.visible,
+                status,
+                parent_id,
+                actor_type,
+                actor_id,
+                commentable_type: subject.kind.clone(),
+                commentable_id: subject_id,
+                comment: body,
+                meta,
+            })
+            .await?;
+            SyncCommentMentions.execute_resolved(&comment, resolved).await?;
+            Ok(comment)
         })
-        .await?;
-        SyncCommentMentions.execute(&comment).await?;
-        Ok(comment)
+        .await
     }
 }

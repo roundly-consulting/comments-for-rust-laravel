@@ -45,3 +45,6 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
   spelling: `a.01` and `a.+1` miss, as PHP's `data_get` does.
 - `approve_all`, `hide_all` and `delete_all` act on every match when a `tap` orders the query (the
   tapped order used to come before the key cursor, so rows were skipped or acted on twice).
+- A mention whose key the build can't store (a group member or a resolved model) is skipped or
+  stored as a raw handle instead of failing the write after the comment was stored. Mentions
+  resolve before the row is written, and the row and its mention rows commit together.

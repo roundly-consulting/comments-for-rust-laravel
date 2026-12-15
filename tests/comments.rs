@@ -784,3 +784,74 @@ async fn a_bulk_action_walks_every_row_whatever_the_tapped_order(app: Applicatio
     Ok(())
 }
 
+#[laravel::test(app = common::create_with_people)]
+async fn a_mention_whose_key_this_build_cannot_store_is_a_raw_handle(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (post, ada, bob) = (common::post().await?, common::actor().await?, common::actor().await?);
+    if let Ok(mut people) = common::PEOPLE.lock() {
+        people.insert(
+            "team".to_owned(),
+            Mentioned::Group(vec![
+                ModelRef::new("bot", RefKey::String("not-an-int".to_owned())),
+                r(&bob),
+            ]),
+        );
+        people.insert(
+            "bots".to_owned(),
+            Mentioned::Group(vec![ModelRef::new("bot", RefKey::String("not-an-int".to_owned()))]),
+        );
+        people.insert(
+            "bot".to_owned(),
+            Mentioned::Model(ModelRef::new("bot", RefKey::String("not-an-int".to_owned()))),
+        );
+    }
+    let comment = on(r(&post)).by(r(&ada)).body("hi @team @bots @bot").post().await?;
+    let stored: Vec<(String, Option<i64>)> = comment
+        .mentions()
+        .await?
+        .iter()
+        .map(|mention| (mention.handle.clone(), mention.mentionable_id))
+        .collect();
+    assert_eq!(
+        stored,
+        vec![
+            ("team".to_owned(), Some(bob.id)),
+            ("bots".to_owned(), None),
+            ("bot".to_owned(), None),
+        ]
+    );
+    assert_eq!(Comment::query().count().await?, 1);
+    Ok(())
+}
+
+/// A resolver that fails: the write it runs in leaves nothing behind.
+struct Failing;
+
+#[async_trait]
+impl comments_for_rust_laravel::MentionResolver for Failing {
+    async fn resolve(&self, _handle: &str) -> laravel::Result<Mentioned> {
+        Err(laravel::Error::msg("resolver down"))
+    }
+}
+
+fn create_with_failing_resolver() -> Application {
+    common::configure()
+        .with_services(|app| {
+            app.instance_as(Arc::new(Failing) as Arc<dyn comments_for_rust_laravel::MentionResolver>);
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_failing_resolver)]
+async fn a_failed_mention_sync_stores_no_comment(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let events = laravel::event::fake().only::<comments_for_rust_laravel::events::CommentCreated>();
+    let post = common::post().await?;
+    assert!(on(r(&post)).body("hi @ada").post().await.is_err());
+    assert_eq!(Comment::query().count().await?, 0, "no orphaned comment");
+    events.assert_not_dispatched::<comments_for_rust_laravel::events::CommentCreated>();
+    on(r(&post)).body("no mentions").post().await?;
+    assert_eq!(Comment::query().count().await?, 1);
+    Ok(())
+}
+
