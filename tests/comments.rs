@@ -761,3 +761,26 @@ async fn outside_an_application_the_api_is_an_error_not_a_panic() {
         assert!(error.contains("needs a running Laravel Rust application"), "{error}");
     }
 }
+
+#[laravel::test(app = common::create)]
+async fn a_bulk_action_walks_every_row_whatever_the_tapped_order(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let post = common::post().await?;
+    let post_id = post.id;
+    laravel::db::query!(
+        "INSERT INTO comments (visible, status, commentable_type, commentable_id, comment) \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1005) \
+         SELECT TRUE, 'pending', 'PostTestModel', {post_id}, 'bulk' FROM n"
+    )
+    .insert()
+    .await?;
+    let approved = for_subject(&r(&post))
+        .pending()
+        .tap(|builder| builder.order_by(Comment::id.desc()))
+        .approve_all()
+        .await?;
+    assert_eq!(approved, 1005);
+    assert_eq!(for_subject(&r(&post)).pending().count().await?, 0);
+    Ok(())
+}
+

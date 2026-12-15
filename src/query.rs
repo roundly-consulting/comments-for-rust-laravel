@@ -444,8 +444,11 @@ impl CommentQuery {
         let mut affected = 0;
         let mut last = 0_i64;
         loop {
+            // `unordered`: an order a `tap` added would otherwise come before the key cursor's
+            // (the PHP `reorder()`), and a chunk would skip rows.
             let chunk = self
                 .build(false)?
+                .unordered()
                 .filter(Comment::kept())
                 .filter(Comment::id.gt(last))
                 .order_by(Comment::id.asc())

@@ -43,3 +43,5 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
   not a pattern between the dashes.
 - `Meta::get` (and `meta_value`, `meta_or`, `has_meta`) reads a list index only in its canonical
   spelling: `a.01` and `a.+1` miss, as PHP's `data_get` does.
+- `approve_all`, `hide_all` and `delete_all` act on every match when a `tap` orders the query (the
+  tapped order used to come before the key cursor, so rows were skipped or acted on twice).
