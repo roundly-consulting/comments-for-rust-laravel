@@ -855,3 +855,20 @@ async fn a_failed_mention_sync_stores_no_comment(app: Application) -> laravel::R
     Ok(())
 }
 
+#[laravel::test(app = common::create)]
+async fn a_lock_that_loses_the_race_inside_a_transaction_returns_the_winner(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let post = common::post().await?;
+    let subject = r(&post);
+    let api: Arc<dyn comments_for_rust_laravel::CommentsApi> = Arc::from(comments().await?);
+    // Each lock in a caller's transaction: the loser's insert hits the unique index, which on
+    // PostgreSQL aborts its transaction unless the insert ran in a savepoint.
+    let lock = || {
+        let (api, subject) = (Arc::clone(&api), subject.clone());
+        laravel::db::transaction(async move |_tx| Ok(api.lock(&subject).await?))
+    };
+    let (first, second) = tokio::join!(lock(), lock());
+    assert_eq!(first?.id, second?.id);
+    assert_eq!(CommentLock::query().count().await?, 1);
+    Ok(())
+}

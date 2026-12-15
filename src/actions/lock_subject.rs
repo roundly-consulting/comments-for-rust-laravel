@@ -1,4 +1,3 @@
-use laravel::db;
 use laravel::model::create;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -29,27 +28,18 @@ impl LockSubject {
         let subject = keys::normalised(subject)?;
         let id = keys::key_of(&subject)?;
         authorize(Ability::Lock(&subject)).await?;
-        let existing = || {
-            CommentLock::query()
-                .filter(CommentLock::lockable_type.eq(subject.kind.clone()) & CommentLock::lockable_id.eq(id))
-                .first()
-        };
-        if let Some(lock) = existing().await? {
-            return Ok(lock);
-        }
-        match create!(CommentLock {
-            lockable_type: subject.kind.clone(),
-            lockable_id: id,
-        })
+        // The framework's find-or-create: on a unique violation (a concurrent lock won) it
+        // returns the winner, with a savepoint inside a caller's transaction (PostgreSQL aborts
+        // the transaction on a failed insert) and a locking read (MySQL's snapshot predates the
+        // winner).
+        CommentLock::first_or_create(
+            CommentLock::lockable_type.eq(subject.kind.clone()) & CommentLock::lockable_id.eq(id),
+            create!(CommentLock {
+                lockable_type: subject.kind.clone(),
+                lockable_id: id,
+            }),
+        )
         .await
-        {
-            Ok(lock) => Ok(lock),
-            // A concurrent lock won the unique index: it is locked, which is what was asked.
-            Err(error) if db::is_unique_violation(&error) => match existing().await? {
-                Some(lock) => Ok(lock),
-                None => Err(CommentsError::lift(error)),
-            },
-            Err(error) => Err(CommentsError::lift(error)),
-        }
+        .map_err(CommentsError::lift)
     }
 }

@@ -48,3 +48,5 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 - A mention whose key the build can't store (a group member or a resolved model) is skipped or
   stored as a raw handle instead of failing the write after the comment was stored. Mentions
   resolve before the row is written, and the row and its mention rows commit together.
+- `lock()` inside a caller's transaction returns the lock a concurrent call won (it uses the
+  framework's find-or-create now, with a savepoint and a locking read).
