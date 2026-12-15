@@ -1,16 +1,18 @@
 //! A recording test double for the API (the PHP `Comments::fake()`).
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
+use crate::builder::CommentBuilder;
 use crate::contract::CommentsApi;
 use crate::data::WriteComment;
 use crate::error::CommentsError;
 use crate::manager::CommentsManager;
 use crate::models::{Comment, CommentLock, CommentRevision};
+use crate::query::CommentQuery;
 
 /// What a recorded call did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -72,11 +74,15 @@ pub struct RecordedTransfer {
 /// fake.assert_comment_matching(Recorded::Posted, |comment| comment.comment == "Nice!");
 /// # }
 /// ```
-#[derive(Debug, Default)]
+///
+/// A builder or query started from the fake ([`on`](CommentsApi::on),
+/// [`query`](CommentsApi::query), …) runs through it, swapped in or not. A clone shares the
+/// recordings.
+#[derive(Debug, Default, Clone)]
 pub struct CommentsFake {
     manager: CommentsManager,
-    records: Mutex<BTreeMap<Recorded, Vec<RecordedCall>>>,
-    transfers: Mutex<Vec<RecordedTransfer>>,
+    records: Arc<Mutex<BTreeMap<Recorded, Vec<RecordedCall>>>>,
+    transfers: Arc<Mutex<Vec<RecordedTransfer>>>,
 }
 
 impl CommentsFake {
@@ -319,5 +325,21 @@ impl CommentsApi for CommentsFake {
             });
         }
         Ok(count)
+    }
+
+    fn on(&self, commentable: ModelRef) -> CommentBuilder {
+        CommentBuilder::via(Arc::new(self.clone()), commentable)
+    }
+
+    fn query(&self) -> CommentQuery {
+        CommentQuery::via(Arc::new(self.clone()))
+    }
+
+    fn for_subject(&self, subject: &ModelRef) -> CommentQuery {
+        self.query().for_subject(subject)
+    }
+
+    fn by_author(&self, author: &ModelRef) -> CommentQuery {
+        self.query().by_author(author)
     }
 }

@@ -129,6 +129,8 @@ enum Step {
 #[derive(Clone, Default)]
 #[must_use]
 pub struct CommentQuery {
+    // The API the bulk actions go through (`None`: `comments()`).
+    api: Option<Arc<dyn crate::CommentsApi>>,
     steps: Vec<Step>,
     error: Option<CommentsError>,
     public_only: bool,
@@ -154,9 +156,20 @@ impl fmt::Debug for CommentQuery {
 }
 
 impl CommentQuery {
-    /// Every comment, on every subject.
+    /// Every comment, on every subject; the bulk actions go through
+    /// [`comments()`](crate::comments).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Every comment, on every subject; the bulk actions go through `api` (the PHP
+    /// `new CommentQuery($this)`): what an implementation's [`CommentsApi::query`](crate::CommentsApi::query)
+    /// returns so the query runs against it.
+    pub fn via(api: Arc<dyn crate::CommentsApi>) -> Self {
+        Self {
+            api: Some(api),
+            ..Self::default()
+        }
     }
 
     fn filter(mut self, condition: Condition) -> Self {
@@ -409,7 +422,8 @@ impl CommentQuery {
         Ok(nodes)
     }
 
-    /// Approves every live match, one by one through the API so each dispatches
+    /// Approves every live match, one by one through the API the query came from (see
+    /// [`via`](Self::via)) so each dispatches
     /// [`CommentApproved`](crate::events::CommentApproved); how many.
     ///
     /// # Errors
@@ -440,7 +454,10 @@ impl CommentQuery {
     /// Walks the live matches by key, not by offset pages: the action moves rows out of the
     /// filtered set (approving a `pending()` match), so offset pages would skip some.
     async fn each(&self, bulk: Bulk) -> Result<u64, CommentsError> {
-        let api = crate::comments().await?;
+        let api: Arc<dyn crate::CommentsApi> = match &self.api {
+            Some(api) => Arc::clone(api),
+            None => Arc::from(crate::comments().await?),
+        };
         let mut affected = 0;
         let mut last = 0_i64;
         loop {

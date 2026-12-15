@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -5,10 +7,12 @@ use crate::actions::{
     ApproveComment, DeleteComment, HideComment, LockSubject, LockThread, RestoreComment, TransferComments,
     UnlockSubject, UnlockThread, UpdateComment, WriteComment,
 };
+use crate::builder::CommentBuilder;
 use crate::contract::CommentsApi;
 use crate::data;
 use crate::error::CommentsError;
 use crate::models::{Comment, CommentLock, CommentRevision};
+use crate::query::CommentQuery;
 use crate::support::blocklist::Blocklist;
 use crate::support::{ancestry, keys};
 
@@ -94,6 +98,22 @@ impl CommentsApi for CommentsManager {
     async fn transfer(&self, from: &ModelRef, to: &ModelRef) -> Result<u64, CommentsError> {
         running()?;
         TransferComments::new().execute(from, to).await
+    }
+
+    fn on(&self, commentable: ModelRef) -> CommentBuilder {
+        CommentBuilder::via(Arc::new(*self), commentable)
+    }
+
+    fn query(&self) -> CommentQuery {
+        CommentQuery::via(Arc::new(*self))
+    }
+
+    fn for_subject(&self, subject: &ModelRef) -> CommentQuery {
+        self.query().for_subject(subject)
+    }
+
+    fn by_author(&self, author: &ModelRef) -> CommentQuery {
+        self.query().by_author(author)
     }
 }
 

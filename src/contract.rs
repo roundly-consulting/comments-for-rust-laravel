@@ -60,23 +60,27 @@ pub trait CommentsApi: Send + Sync {
     /// moved. See [`actions::TransferComments`](crate::actions::TransferComments).
     async fn transfer(&self, from: &ModelRef, to: &ModelRef) -> Result<u64, CommentsError>;
 
-    /// A fluent comment on `commentable`, posted through this API.
+    /// A fluent comment on `commentable`, posted through this API. The manager and the fake
+    /// return one bound to themselves ([`CommentBuilder::via`]); this default posts through
+    /// [`comments()`](crate::comments).
     fn on(&self, commentable: ModelRef) -> CommentBuilder {
         CommentBuilder::new(commentable)
     }
 
-    /// A site-wide read and moderation query: every comment, on every subject.
+    /// A site-wide read and moderation query: every comment, on every subject. Its bulk actions
+    /// go through this API in the manager and the fake ([`CommentQuery::via`]); this default goes
+    /// through [`comments()`](crate::comments).
     fn query(&self) -> CommentQuery {
         CommentQuery::new()
     }
 
-    /// A read and moderation query on `subject`'s comments.
+    /// A read and moderation query on `subject`'s comments, as [`query`](Self::query).
     fn for_subject(&self, subject: &ModelRef) -> CommentQuery {
-        CommentQuery::new().for_subject(subject)
+        self.query().for_subject(subject)
     }
 
-    /// A read and moderation query on `author`'s comments.
+    /// A read and moderation query on `author`'s comments, as [`query`](Self::query).
     fn by_author(&self, author: &ModelRef) -> CommentQuery {
-        CommentQuery::new().by_author(author)
+        self.query().by_author(author)
     }
 }

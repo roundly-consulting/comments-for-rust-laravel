@@ -75,3 +75,21 @@ fn the_fake_fails_on_a_missing_call() {
 fn the_fake_fails_on_a_missing_transfer() {
     CommentsFake::new().assert_transferred();
 }
+
+#[laravel::test(app = common::create)]
+async fn a_fake_outside_the_container_records_what_it_started(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let fake = CommentsFake::new();
+    let post = common::post().await?;
+    let posted = fake.on(r(&post)).body("x").post().await?;
+    fake.assert_comment(Recorded::Posted, &posted);
+    let held = comments_for_rust_laravel::actions::HideComment::new()
+        .execute(&posted)
+        .await?;
+    assert_eq!(fake.query().approve_all().await?, 1);
+    fake.assert_comment_matching(Recorded::Approved, |comment| comment.id == held.id);
+    assert_eq!(fake.for_subject(&r(&post)).hide_all().await?, 1);
+    fake.assert_recorded(Recorded::Hidden);
+    assert_eq!(fake.by_author(&r(&post)).delete_all().await?, 0);
+    Ok(())
+}

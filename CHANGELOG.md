@@ -50,3 +50,6 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
   resolve before the row is written, and the row and its mention rows commit together.
 - `lock()` inside a caller's transaction returns the lock a concurrent call won (it uses the
   framework's find-or-create now, with a savepoint and a locking read).
+- A builder or query started from a `CommentsApi` (`fake.on(…)`, `fake.query()`, the manager's)
+  runs through that API, as PHP's `new CommentBuilder($this)` does; `CommentBuilder::via` and
+  `CommentQuery::via` bind one. The free `on()` / `query()` still go through `comments()`.
