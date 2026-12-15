@@ -37,3 +37,7 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 
 - Loading replies, liked states and report counts onto a list of more than ~32,000 comments no
   longer exceeds the driver's bound-parameter limit (keys are bound 1,000 at a time).
+- A blocklist pattern without the `u` flag may hold a non-ASCII character, in a class too
+  (`/caf[eé]/`): it matches its UTF-8 bytes, as PCRE does, instead of failing the boot.
+- A blocklist entry that opens with a multibyte character (`—spam—`) is a whole word, as in PHP,
+  not a pattern between the dashes.

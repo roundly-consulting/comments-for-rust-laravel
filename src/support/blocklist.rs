@@ -9,6 +9,7 @@
 //! entry using them can't compile, and the application refuses to boot rather than quietly
 //! treating it as a word.
 
+use std::fmt::Write as _;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use package_toolkit_for_rust_laravel::config::ConfigError;
@@ -35,7 +36,9 @@ fn delimited(entry: &str) -> Option<(&str, &str)> {
         return None;
     }
     let open = entry.chars().next()?;
-    if open.is_alphanumeric() || open == '\\' || open.is_whitespace() {
+    // PCRE takes the first byte as the delimiter: after a multibyte one the closing lead byte is
+    // followed by continuation bytes, never valid flags, so PHP takes the entry as a word.
+    if !open.is_ascii() || open.is_alphanumeric() || open == '\\' || open.is_whitespace() {
         return None;
     }
     let close = match open {
@@ -85,6 +88,13 @@ fn pattern(entry: &str) -> Option<Result<Regex, regex::Error>> {
             _ => return None,
         }
     }
+    let bytes;
+    let pattern = if unicode {
+        pattern
+    } else {
+        bytes = as_bytes(pattern);
+        &bytes
+    };
     let mut source = String::new();
     if !unicode {
         source.push_str("(?-u)");
@@ -102,6 +112,35 @@ fn pattern(entry: &str) -> Option<Result<Regex, regex::Error>> {
         source.push_str(pattern);
     }
     Some(RegexBuilder::new(&source).unicode(unicode).build())
+}
+
+/// `pattern` with every non-ASCII character as the `\xHH` escapes of its UTF-8 bytes, which is
+/// what PCRE sees without the `u` flag (an escaped one, `\é`, included): the `regex` crate refuses
+/// a non-ASCII character in a byte class.
+fn as_bytes(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
+    let mut escaped = false;
+    for character in pattern.chars() {
+        if character.is_ascii() {
+            if escaped {
+                out.push('\\');
+            }
+            escaped = !escaped && character == '\\';
+            if !escaped {
+                out.push(character);
+            }
+            continue;
+        }
+        escaped = false;
+        let mut buffer = [0; 4];
+        for byte in character.encode_utf8(&mut buffer).bytes() {
+            let _ = write!(out, "\\x{byte:02X}");
+        }
+    }
+    if escaped {
+        out.push('\\');
+    }
+    out
 }
 
 fn word(entry: &str) -> Result<Regex, regex::Error> {
@@ -203,5 +242,37 @@ mod tests {
         // An unknown flag: a word, as in PHP.
         assert!(!list(&["/x/q"]).matches("a /x/q b"));
         assert!(Blocklist::compile(&["/(a)\\1/".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn a_non_ascii_character_without_u_is_its_bytes() {
+        let mut config = CommentsConfig::current();
+        config.blocklist = r#"["/k[uú]rva/i", "/caf[eé]/"]"#.to_owned();
+        crate::support::keys::host_key_type().clone_into(&mut config.key_type);
+        assert!(config.validate().is_ok(), "{:?}", config.validate());
+        let list = list(&["/k[uú]rva/i", "/caf[eé]/", "/x\\éy/"]);
+        for (body, expected) in [
+            ("cafe", true),
+            ("café", true),
+            ("KURVA", true),
+            // A byte class takes one byte of `ú`'s two (and `é`'s lead byte alone ends `café`
+            // above), as PCRE's does.
+            ("kúrva", false),
+            ("KÚRVA", false),
+            ("plain", false),
+            // An escaped non-ASCII character is its bytes too.
+            ("xéy", true),
+        ] {
+            assert_eq!(list.matches(body), expected, "{body}");
+        }
+    }
+
+    #[test]
+    fn a_multibyte_delimiter_is_a_word() {
+        let list = list(&["—spam—"]);
+        assert!(!list.matches("I love spammers"));
+        // As PHP's `/\b—spam—\b/iu`: the boundaries sit between a word character and the dash.
+        assert!(list.matches("x—spam—y"));
+        assert!(!list.matches("say —spam— now"));
     }
 }
