@@ -50,7 +50,7 @@ fn new_key() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        laravel::str::ulid().into()
     }
 }
 
@@ -142,10 +142,11 @@ async fn keys_this_build_does_not_store_are_refused(app: Application) -> laravel
     let _ = &app;
     let post = article().await?;
     let id = post.id.to_string();
+    // A UUID in upper case, a ULID in mixed case (either single case reads).
     let other_case = if host_key_type() == "uuid" {
         id.to_uppercase()
     } else {
-        id.to_lowercase()
+        format!("{}{}", &id[..3], id[3..].to_uppercase())
     };
     let line = if host_key_type() == "uuid" {
         "Only UUID model keys"
@@ -164,6 +165,25 @@ async fn keys_this_build_does_not_store_are_refused(app: Application) -> laravel
     // The factory takes the same keys.
     let made = Comment::factory().on(&ModelRef::of(&post)).create().await?;
     assert_eq!(made.commentable(), ModelRef::of(&post));
+    Ok(())
+}
+
+/// ULIDs are bound and stored lower case, as PHP's `HasUlids` writes them, and read in either case.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_keys_are_stored_lower_case_and_read_in_either_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
+    let upper = lower.to_ascii_uppercase();
+    on(ModelRef::new("article", upper.clone())).body("Hi").post().await?;
+    let stored: Vec<String> = db::table("comments")
+        .select(["commentable_id"])
+        .pluck("commentable_id")
+        .await?;
+    assert_eq!(stored, vec![lower.to_owned()]);
+    for spelling in [lower.to_owned(), upper] {
+        assert_eq!(for_subject(&ModelRef::new("article", spelling)).count().await?, 1);
+    }
     Ok(())
 }
 

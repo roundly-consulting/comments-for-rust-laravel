@@ -29,6 +29,9 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys`, `HostKey` is the toolkit's `LowerUlid`: every `*_id` host column is bound and stored lower
+  case, as PHP's `HasUlids` writes it, so rows the PHP twin wrote match on PostgreSQL and SQLite. A ULID key
+  now reads in either case (was upper case only); mixed case is still refused.
 - `comments()`, every `CommentsManager` call and every `CommentQuery` read return an error outside
   a running application instead of panicking.
 - A host key given as text is read only in its canonical spelling: `"5"` names row 5, `"05"`, `"+5"`
