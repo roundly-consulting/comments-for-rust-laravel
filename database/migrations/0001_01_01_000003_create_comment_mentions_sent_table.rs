@@ -1,4 +1,4 @@
-//! Who a comment has notified (the PHP twin's 2.2.0 `create_comment_mention_notifications_table`):
+//! Who a comment has notified (the PHP twin's 2.2.0 `create_comment_mentions_sent_table`):
 //! one row per comment and person, kept when an edit drops the mention, so removing a mention and
 //! adding it back never notifies that person again. The unique index is the claim: the insert that
 //! wins it is the one that fires `CommentMentioned`.
@@ -10,7 +10,7 @@ use laravel::db::AnyTransaction;
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
-        .create("comment_mention_notifications", |table| {
+        .create("comment_mentions_sent", |table| {
             table.id();
             table.foreign_id("comment_id");
             // `COMMENTS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the key column.
@@ -21,7 +21,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             #[cfg(feature = "ulid-keys")]
             table.ulid_morphs("mentionable");
             table.timestamp("notified_at");
-            table.unique(["comment_id", "mentionable_type", "mentionable_id"]);
+            table
+                .unique(["comment_id", "mentionable_type", "mentionable_id"])
+                .name("comment_mentions_sent_unique");
         })
         .await
 }

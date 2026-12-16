@@ -66,7 +66,7 @@ async fn the_schema_matches_the_php_twin(app: Application) -> laravel::Result<()
             "comment_mentions",
             "comment_locks",
             "comment_revisions",
-            "comment_mention_notifications",
+            "comment_mentions_sent",
         ],
     )
     .await

@@ -356,7 +356,7 @@ async fn an_edit_never_re_notifies_a_removed_then_re_added_mention(app: Applicat
     });
     let mentions = edited.mentions().await?;
     assert!(mentions.iter().all(|mention| mention.notified_at.is_some()));
-    let recorded: Vec<(i64, String, i64)> = laravel::db::table("comment_mention_notifications")
+    let recorded: Vec<(i64, String, i64)> = laravel::db::table("comment_mentions_sent")
         .select(["comment_id", "mentionable_type", "mentionable_id"])
         .order_by(laravel::db::col("id").asc())
         .get()

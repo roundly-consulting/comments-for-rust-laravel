@@ -6,11 +6,11 @@ use crate::events::CommentMentioned;
 use crate::models::{Comment, CommentMention};
 
 /// Who a comment has notified: one row per comment and person, kept when an edit drops the mention.
-pub(crate) const NOTIFICATIONS: &str = "comment_mention_notifications";
+pub(crate) const NOTIFICATIONS: &str = "comment_mentions_sent";
 
 /// Notifies a comment's resolved mentions (the PHP `NotifyCommentMentionsAction`): only while it is
 /// approved, each person once for the comment's whole life. A mention is claimed by a conditional
-/// update, and the person is recorded in `comment_mention_notifications`, whose unique index only
+/// update, and the person is recorded in `comment_mentions_sent`, whose unique index only
 /// one insert wins. So two concurrent approvals notify once, a person mentioned twice (directly and
 /// through a group) is stamped on both rows but notified once, and an edit that removes a mention
 /// and a later edit that adds it back never notify again.
