@@ -333,6 +333,69 @@ async fn mentions_resolve_and_notify_once(app: Application) -> laravel::Result<(
     Ok(())
 }
 
+#[laravel::test(app = common::create_with_people)]
+async fn an_edit_never_re_notifies_a_removed_then_re_added_mention(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (post, bob, cy) = (common::post().await?, common::actor().await?, common::actor().await?);
+    if let Ok(mut people) = common::PEOPLE.lock() {
+        people.insert("bob".to_owned(), Mentioned::Model(r(&bob)));
+        people.insert("Bob".to_owned(), Mentioned::Model(r(&bob)));
+        people.insert("cy".to_owned(), Mentioned::Model(r(&cy)));
+    }
+    let comment = on(r(&post)).body("hi @bob").post().await?;
+    let events = laravel::event::fake().only::<comments_for_rust_laravel::events::CommentMentioned>();
+    let api = comments().await?;
+    api.update(&comment, "hi @cy", None).await?;
+    api.update(&comment, "hi @cy and @bob", None).await?;
+    // Under another handle too: the person was notified, not the handle.
+    api.update(&comment, "hi @cy", None).await?;
+    let edited = api.update(&comment, "hi @cy and @Bob", None).await?;
+    events.assert_dispatched_times::<comments_for_rust_laravel::events::CommentMentioned>(1);
+    events.assert_dispatched_where::<comments_for_rust_laravel::events::CommentMentioned>(|event| {
+        event.mention.mentionable() == Some(r(&cy))
+    });
+    let mentions = edited.mentions().await?;
+    assert!(mentions.iter().all(|mention| mention.notified_at.is_some()));
+    let recorded: Vec<(i64, String, i64)> = laravel::db::table("comment_mention_notifications")
+        .select(["comment_id", "mentionable_type", "mentionable_id"])
+        .order_by(laravel::db::col("id").asc())
+        .get()
+        .await?;
+    assert_eq!(
+        recorded,
+        vec![
+            (comment.id, "ActorTestModel".to_owned(), bob.id),
+            (comment.id, "ActorTestModel".to_owned(), cy.id),
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create_with_people)]
+async fn approving_a_held_edit_never_re_notifies_a_re_added_mention(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (post, bob) = (common::post().await?, common::actor().await?);
+    if let Ok(mut people) = common::PEOPLE.lock() {
+        people.insert("bob".to_owned(), Mentioned::Model(r(&bob)));
+    }
+    let comment = on(r(&post)).body("hi @bob").post().await?;
+    let events = laravel::event::fake().only::<comments_for_rust_laravel::events::CommentMentioned>();
+    let api = comments().await?;
+    api.update(&comment, "hi there", None).await?;
+    let held = with(
+        |c| {
+            c.blocklist = r#"["spam"]"#.to_owned();
+            c.blocklist_action = "pending".to_owned();
+        },
+        api.update(&comment, "spam for @bob", None),
+    )
+    .await?;
+    assert_eq!(held.status, CommentStatus::Pending);
+    api.approve(&held).await?;
+    events.assert_not_dispatched::<comments_for_rust_laravel::events::CommentMentioned>();
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn metadata_is_filterable(app: Application) -> laravel::Result<()> {
     let _ = &app;

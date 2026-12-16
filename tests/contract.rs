@@ -61,7 +61,13 @@ async fn the_schema_matches_the_php_twin(app: Application) -> laravel::Result<()
     testing_for_rust_laravel::schema::assert_matches_golden(
         common::DIR,
         "contract/schema.sqlite.json",
-        &["comments", "comment_mentions", "comment_locks", "comment_revisions"],
+        &[
+            "comments",
+            "comment_mentions",
+            "comment_locks",
+            "comment_revisions",
+            "comment_mention_notifications",
+        ],
     )
     .await
 }

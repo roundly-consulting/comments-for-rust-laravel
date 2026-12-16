@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
+use laravel::db::{self, col};
 use laravel::model::create;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::actions::notify_comment_mentions::NotifyCommentMentions;
+use crate::actions::notify_comment_mentions::{NOTIFICATIONS, NotifyCommentMentions};
 use crate::actions::now;
 use crate::contracts::{MentionResolver, NoMentions};
 use crate::data::Mentioned;
@@ -13,8 +14,9 @@ use crate::support::{keys, mentions};
 
 /// Syncs a comment's stored mentions with its body (the PHP `SyncCommentMentionsAction`): rows for
 /// handles still present stay as they are, rows for dropped handles go, new handles are stored
-/// and resolved (a group once per member, the author left out). A person re-mentioned under
-/// another handle keeps the notification they had. Then the mentions are notified.
+/// and resolved (a group once per member, the author left out). A person the comment already
+/// notified (under another handle, or before an edit dropped the mention) is stored as notified.
+/// Then the mentions are notified.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SyncCommentMentions;
 
@@ -46,12 +48,15 @@ impl SyncCommentMentions {
     ) -> Result<(), CommentsError> {
         let author = keys::identity(comment.actor_type.as_ref(), comment.actor_id.as_ref());
         let existing = comment.mentions().await?;
-        // Read before the dropped rows go: a person re-mentioned under another handle keeps the
-        // notification they already had.
-        let notified: Vec<String> = existing
-            .iter()
-            .filter(|mention| mention.notified_at.is_some())
-            .filter_map(CommentMention::mentioned_identity)
+        // Everyone the comment ever notified, under any handle and also when an edit dropped their
+        // mention: a new row for one of them is stored as already notified.
+        let notified: Vec<String> = db::table(NOTIFICATIONS)
+            .select(["mentionable_type", "mentionable_id"])
+            .filter(col("comment_id").eq(comment.id))
+            .get::<(String, keys::HostKey)>()
+            .await?
+            .into_iter()
+            .filter_map(|(kind, id)| keys::identity(Some(&kind), Some(&id)))
             .collect();
         let handles = mentions::handles(&comment.comment);
         let dropped: Vec<i64> = existing
