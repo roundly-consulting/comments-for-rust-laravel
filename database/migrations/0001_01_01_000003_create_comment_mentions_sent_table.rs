@@ -6,9 +6,9 @@
 //! The PHP migration also copies in the mentions notified before it existed; this crate has no
 //! earlier install to upgrade, so its table starts empty.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("comment_mentions_sent", |table| {
             table.id();

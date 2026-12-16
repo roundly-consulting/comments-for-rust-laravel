@@ -28,6 +28,7 @@ All notable changes to `comments-for-rust-laravel` are documented in this file. 
 
 ### Changed
 
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - `comments()`, every `CommentsManager` call and every `CommentQuery` read return an error outside
   a running application instead of panicking.
 - A host key given as text is read only in its canonical spelling: `"5"` names row 5, `"05"`, `"+5"`

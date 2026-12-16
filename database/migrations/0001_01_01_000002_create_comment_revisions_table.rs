@@ -2,9 +2,9 @@
 //! the body it replaced. The unique index backs up the row lock the update takes, so two edits
 //! can never claim the same revision number.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("comment_revisions", |table| {
             table.id();

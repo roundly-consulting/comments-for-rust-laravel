@@ -1,9 +1,9 @@
 //! The comments, their `@mentions` and the subject locks (the PHP twin's
 //! `create_comments_table`).
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("comments", |table| {
             table.id();
