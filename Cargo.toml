@@ -52,12 +52,12 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
-approvals-for-rust-laravel = { version = "0.1", path = "../approvals-for-rust-laravel" }
-likes-for-rust-laravel = { version = "0.1", path = "../likes-for-rust-laravel" }
-media-library-for-rust-laravel = { version = "0.1", path = "../media-library-for-rust-laravel" }
-reports-for-rust-laravel = { version = "0.1", path = "../reports-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+enums-for-rust-laravel = { version = "0.1" }
+approvals-for-rust-laravel = { version = "0.1" }
+likes-for-rust-laravel = { version = "0.1" }
+media-library-for-rust-laravel = { version = "0.1" }
+reports-for-rust-laravel = { version = "0.1" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -66,7 +66,7 @@ tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
