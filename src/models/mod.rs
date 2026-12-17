@@ -45,6 +45,6 @@ fn fake_key(fake: &mut Faker) -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid().into()
+        laravel::str::ulid()
     }
 }

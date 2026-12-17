@@ -1,6 +1,6 @@
 [package]
 name = "comments-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Threaded, moderated comments for Laravel Rust models: replies, mentions, locks, edit history, likes, reports and attachments."
@@ -51,13 +51,13 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
-approvals-for-rust-laravel = { version = "0.1" }
-likes-for-rust-laravel = { version = "0.1" }
-media-library-for-rust-laravel = { version = "0.1" }
-reports-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
+approvals-for-rust-laravel = { version = "0.2" }
+likes-for-rust-laravel = { version = "0.2" }
+media-library-for-rust-laravel = { version = "0.2" }
+reports-for-rust-laravel = { version = "0.2" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -65,8 +65,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

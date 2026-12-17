@@ -27,7 +27,7 @@ same rules, same JSON.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add comments-for-rust-laravel
@@ -47,7 +47,7 @@ docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`,
 take one key feature in `Cargo.toml`:
 
 ```toml
-comments-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+comments-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] } # or "ulid-keys"
 ```
 
 ## Usage

@@ -14,10 +14,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// (`COMMENTS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// The key of a host model (the `ulid-keys` feature): the toolkit's `LowerUlid`, bound, stored and
+/// The key of a host model (the `ulid-keys` feature): the framework's `Ulid`, bound, stored and
 /// printed lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// The key of a host model (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -76,13 +76,13 @@ pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
         let parsed: HostKey = text.parse().ok()?;
         (parsed.to_string() == *text).then_some(parsed)
     }
-    // `LowerUlid` reads all upper or all lower case and refuses mixed case.
+    // All upper or all lower case: `Ulid`'s own `FromStr` reads mixed case too.
     #[cfg(feature = "ulid-keys")]
     {
         let RefKey::String(text) = key else {
             return None;
         };
-        text.parse().ok()
+        package_toolkit_for_rust_laravel::ulid::parse_one_case(text)
     }
 }
 
