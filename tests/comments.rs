@@ -745,8 +745,9 @@ async fn loads_onto_more_comments_than_one_statement_binds(app: Application) -> 
     let post_id = post.id;
     laravel::db::query!(
         "INSERT INTO comments (visible, status, commentable_type, commentable_id, comment) \
-         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {MANY}) \
-         SELECT TRUE, 'approved', 'PostTestModel', {post_id}, 'bulk' FROM n"
+         WITH RECURSIVE d(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM d WHERE i < 999) \
+         SELECT TRUE, 'approved', 'PostTestModel', {post_id}, 'bulk' FROM d AS a CROSS JOIN d AS b \
+         WHERE a.i * 1000 + b.i < {MANY}"
     )
     .insert()
     .await?;
@@ -832,8 +833,9 @@ async fn a_bulk_action_walks_every_row_whatever_the_tapped_order(app: Applicatio
     let post_id = post.id;
     laravel::db::query!(
         "INSERT INTO comments (visible, status, commentable_type, commentable_id, comment) \
-         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1005) \
-         SELECT TRUE, 'pending', 'PostTestModel', {post_id}, 'bulk' FROM n"
+         WITH RECURSIVE d(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM d WHERE i < 999) \
+         SELECT TRUE, 'pending', 'PostTestModel', {post_id}, 'bulk' FROM d AS a CROSS JOIN d AS b \
+         WHERE a.i * 1000 + b.i < 1005"
     )
     .insert()
     .await?;
